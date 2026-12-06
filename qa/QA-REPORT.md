@@ -108,10 +108,11 @@ the stated WireGuard-only use.
 - SSH public-key authentication and full shutdown of the gaming PC.
 - Running `gaming-pc-setup-ssh.ps1` on Windows PowerShell.
 
-## Repository security hold
+## Repository security cleanup
 
-The public repository's initial commit contains an uploaded `.gz` source
-bundle with entries named `debug.keystore` and `wake-llm-debug.apk`. Neither
-was extracted into the working tree. A later deletion commit would leave those
-blobs in public Git history, so do not publish the rebuilt source/release until
-the owner authorizes history cleanup or otherwise resolves this exposure.
+The original public commit included a `.gz` bundle with `debug.keystore` and
+APK entries. Neither was extracted. With the owner's approval, `main` was
+rewritten to a source-only root commit and force-pushed, removing that commit
+from branch history. Treat the old signer as exposed. GitHub may retain
+unreachable objects or cached URLs; if the old blob remains accessible by its
+commit URL, request GitHub support to purge it.
