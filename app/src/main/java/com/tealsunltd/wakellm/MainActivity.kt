@@ -79,6 +79,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.wakeButton).setOnClickListener { onWakeClicked() }
         findViewById<Button>(R.id.browserButton).setOnClickListener { onOpenBrowserClicked() }
         findViewById<Button>(R.id.powerOffButton).setOnClickListener { onPowerOffClicked() }
+        findViewById<Button>(R.id.sleepButton).setOnClickListener { onSleepClicked() }
         findViewById<Button>(R.id.settingsButton).setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
@@ -269,26 +270,58 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    private fun onSleepClicked() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.confirm_sleep_title)
+            .setMessage(R.string.confirm_sleep_msg)
+            .setPositiveButton(R.string.btn_sleep) { _, _ -> runSleep() }
+            .setNegativeButton(R.string.btn_cancel, null)
+            .show()
+    }
+
     private fun runPowerOff() {
+        runPowerCommand(
+            R.string.power_off_sent,
+            R.string.power_off_failed,
+            action = { settings -> SshPowerOff.powerOff(this@MainActivity, settings) },
+            retry = { runPowerOff() }
+        )
+    }
+
+    private fun runSleep() {
+        runPowerCommand(
+            R.string.sleep_sent,
+            R.string.sleep_failed,
+            action = { settings -> SshPowerOff.sleep(this@MainActivity, settings) },
+            retry = { runSleep() }
+        )
+    }
+
+    private fun runPowerCommand(
+        successMessage: Int,
+        failureMessage: Int,
+        action: (AppSettings) -> SshPowerOff.Result,
+        retry: () -> Unit
+    ) {
         val settings = Settings.load(this)
         scope.launch(Dispatchers.IO) {
-            val result = SshPowerOff.powerOff(this@MainActivity, settings)
+            val result = action(settings)
             withContext(Dispatchers.Main) {
                 when (result) {
                     is SshPowerOff.Result.Success ->
                         Toast.makeText(
                             this@MainActivity,
-                            R.string.power_off_sent,
+                            successMessage,
                             Toast.LENGTH_LONG
                         ).show()
 
                     is SshPowerOff.Result.HostKeyUnknown ->
-                        showHostKeyDialog(result.fingerprint, settings)
+                        showHostKeyDialog(result.fingerprint, settings, retry)
 
                     is SshPowerOff.Result.Failure ->
                         Toast.makeText(
                             this@MainActivity,
-                            getString(R.string.power_off_failed, result.message),
+                            getString(failureMessage, result.message),
                             Toast.LENGTH_LONG
                         ).show()
                 }
@@ -296,13 +329,17 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun showHostKeyDialog(fingerprint: String, settings: AppSettings) {
+    private fun showHostKeyDialog(
+        fingerprint: String,
+        settings: AppSettings,
+        onAccepted: () -> Unit
+    ) {
         AlertDialog.Builder(this)
             .setTitle(R.string.hostkey_title)
             .setMessage(getString(R.string.hostkey_msg, fingerprint))
             .setPositiveButton(R.string.btn_accept) { _, _ ->
                 SshPowerOff.acceptHostKey(this, settings.pcIp, settings.sshPort, fingerprint)
-                runPowerOff()
+                onAccepted()
             }
             .setNegativeButton(R.string.btn_cancel, null)
             .show()

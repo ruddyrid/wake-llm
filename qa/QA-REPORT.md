@@ -4,7 +4,7 @@ Date: 2026-12-06
 
 Device under test: OptiPlex 5090, API 34 x86_64 Android emulator (KVM)
 
-Build: Gradle 8.7, JDK 17; `./gradlew assembleDebug`; version 1.0.1 (code 2)
+Build: Gradle 8.7, JDK 17; `./gradlew assembleDebug`; version 1.0.2 (code 3)
 
 APK: `app/build/outputs/apk/debug/app-debug.apk` (local build output, not a repo asset)
 
@@ -52,6 +52,8 @@ runtime and fixes this launch crash.
 - The v1.0.1 APK uses the same debug signer as v1.0.0. An in-place
   `adb install -r` update from v1.0.0 succeeded and retained test Settings;
   pre-v1.0.0 APKs signed with the older key still require uninstall first.
+- v1.0.2 retains the same signing configuration so it can update-install over
+  v1.0.1 without resetting the app's SSH key or settings.
 
 ## Emulator flows
 
@@ -75,6 +77,7 @@ key and host fingerprint redacted where they appeared.
 | Rotate/background/restore | **PASS** — main screen survived rotation and background/restore without a crash or loss of app settings. | [Rotated](screenshots/12-rotated.png), [restored](screenshots/13-background-restore.png) |
 | Collapsible controls | **PASS** — hamburger hides/shows controls while the app name and PC status remain visible; collapsed state survives rotation. | Verified in API 34 emulator UI. |
 | v1.0.0 → v1.0.1 update | **PASS** — same signing certificate; update install succeeded without uninstalling. | Settings remained persisted. |
+| PC to Sleep action | **PASS** — separate button and explicit sleep-vs-shutdown confirmation; cancel path tested. The remote sleep command is sent over the same SSH/TOFU flow as Power Off. | API 34 emulator; no real PC sleep was triggered. |
 
 The emulator was run headlessly from this shell, but each flow exercised the
 real Android UI through emulator input events; screenshots were captured from

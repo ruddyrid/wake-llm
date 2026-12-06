@@ -18,19 +18,20 @@ machine) and puts its Open WebUI in one place, plus a Power Off button.
   loads it. The Settings, Wake, browser, Power Off, and SSH-key controls
   collapse behind the hamburger button; the app name and PC status stay
   visible. The expanded/collapsed state is retained across rotation.
-- **Power off button.** Shuts the PC down fully over SSH
-  (`shutdown /s /t 0`). The app generates an Ed25519 keypair on first
-  launch, stores the private key in the Android Keystore, and shows the
-  public key on the main screen with a Copy button. One-time PC setup is
+- **Power off or sleep.** Choose full shutdown or put the PC to sleep over
+  SSH. The app generates an Ed25519 keypair on first launch, stores the
+  private key in encrypted preferences backed by Android Keystore, and shows
+  the public key on the main screen with a Copy button. PC SSH setup is
   required first — see below.
 
 ## Install the release APK (sideload)
 
 1. Download `wake-llm-debug.apk` from the
    [latest GitHub Release](https://github.com/ruddyrid/wake-llm/releases/latest).
-2. If you are upgrading from **v1.0.0**, install this APK over it; it uses
-   the same signing key and preserves the app's SSH key and settings. If you
-   have a pre-v1.0.0 APK signed with the old key, uninstall that build first.
+2. If you are upgrading from **v1.0.0 or v1.0.1**, install this APK over it;
+   releases since v1.0.0 use the same signing key and preserve the app's SSH
+   key and settings. If you have a pre-v1.0.0 APK signed with the old key,
+   uninstall that build first.
 3. Tap the downloaded APK. If Android asks, allow **Install unknown apps**
    for the browser or file manager that opened it, then return to the APK.
 4. Tap **Install**, then launch **Wake LLM**.
@@ -43,7 +44,7 @@ machine) and puts its Open WebUI in one place, plus a Power Off button.
 This debug-signed APK is for personal sideloading; it is not distributed
 through the Play Store.
 
-## PC SSH setup (for the Power Off button)
+## PC SSH setup (for Power Off and Sleep)
 
 On the **gaming PC**, as Administrator:
 
@@ -59,7 +60,8 @@ On the **gaming PC**, as Administrator:
    shows the PC's SSH host-key fingerprint — accept it. (To compare, run
    `ssh-keygen -lf C:\ProgramData\ssh\ssh_host_ed25519_key.pub` on the PC.)
 
-Wake-on-LAN and the WebView do not need this setup — only Power Off does.
+Wake-on-LAN and the WebView do not need this setup — only Power Off and
+Sleep do.
 Repeat this setup with the current app's public key after uninstalling and
 reinstalling Wake LLM, because the app generates a new SSH keypair on install.
 

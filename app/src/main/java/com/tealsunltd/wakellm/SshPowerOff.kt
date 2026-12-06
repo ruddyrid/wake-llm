@@ -21,13 +21,23 @@ import java.util.concurrent.TimeUnit
  */
 object SshPowerOff {
 
+    private const val SHUTDOWN_COMMAND = "shutdown /s /t 0"
+    private const val SLEEP_COMMAND =
+        "powershell.exe -NoProfile -NonInteractive -Command \"Add-Type -AssemblyName System.Windows.Forms; if (-not [System.Windows.Forms.Application]::SetSuspendState([System.Windows.Forms.PowerState]::Suspend, \$false, \$false)) { exit 1 }\""
+
     sealed class Result {
         object Success : Result()
         data class HostKeyUnknown(val fingerprint: String) : Result()
         data class Failure(val message: String) : Result()
     }
 
-    fun powerOff(context: Context, settings: AppSettings): Result {
+    fun powerOff(context: Context, settings: AppSettings): Result =
+        execute(context, settings, SHUTDOWN_COMMAND)
+
+    fun sleep(context: Context, settings: AppSettings): Result =
+        execute(context, settings, SLEEP_COMMAND)
+
+    private fun execute(context: Context, settings: AppSettings, command: String): Result {
         val keyPair = try {
             SshKeyManager.ensureKeyPair(context)
         } catch (e: Exception) {
@@ -50,12 +60,17 @@ object SshPowerOff {
             client.connect(settings.pcIp, settings.sshPort)
             client.authPublickey(settings.sshUser, KeyPairWrapper(keyPair))
             client.startSession().use { session ->
-                val cmd = session.exec("shutdown /s /t 0")
+                val cmd = session.exec(command)
                 try {
                     cmd.join(10, TimeUnit.SECONDS)
                 } catch (e: Exception) {
                     // The PC powers off mid-command; a dropped connection
-                    // here usually means the shutdown went through.
+                    // here usually means the requested power action worked.
+                    return Result.Success
+                }
+                val exitStatus = cmd.exitStatus
+                if (exitStatus != null && exitStatus != 0) {
+                    return Result.Failure("Remote command exited with status $exitStatus")
                 }
             }
             Result.Success
