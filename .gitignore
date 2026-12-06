@@ -1,0 +1,13 @@
+.gradle/
+**/build/
+local.properties
+/debug.keystore
+/wake-llm-debug.apk
+/wake-llm-debug.apk.idsig
+*.keystore
+*.jks
+*.apk
+*.apk.idsig
+/build-manual/
+/build-tools/
+/authorizations.md
