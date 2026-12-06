@@ -7,6 +7,8 @@
     <string name="status_asleep">Asleep / off</string>
     <string name="status_checking">Checking…</string>
     <string name="status_waking">Waking…</string>
+    <string name="expand_controls">Show PC controls</string>
+    <string name="collapse_controls">Hide PC controls</string>
     <string name="btn_wake">Wake PC</string>
     <string name="btn_open_browser">Open in browser</string>
     <string name="btn_power_off">Power off PC</string>

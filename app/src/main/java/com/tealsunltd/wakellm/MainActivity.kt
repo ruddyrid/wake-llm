@@ -9,12 +9,14 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.View
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
+import android.widget.ImageButton
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
@@ -39,10 +41,17 @@ class MainActivity : AppCompatActivity() {
     private lateinit var statusText: TextView
     private lateinit var webView: WebView
     private lateinit var publicKeyText: TextView
+    private lateinit var controlsPanel: View
+    private lateinit var toggleControlsButton: ImageButton
     private val scope = CoroutineScope(Dispatchers.Main + Job())
     private var statusJob: Job? = null
     private var wakeJob: Job? = null
     private var loadedUrl: String? = null
+    private var controlsExpanded = true
+
+    companion object {
+        private const val STATE_CONTROLS_EXPANDED = "controls_expanded"
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -51,6 +60,15 @@ class MainActivity : AppCompatActivity() {
         statusText = findViewById(R.id.statusText)
         webView = findViewById(R.id.webView)
         publicKeyText = findViewById(R.id.publicKeyText)
+        controlsPanel = findViewById(R.id.controlsPanel)
+        toggleControlsButton = findViewById(R.id.toggleControlsButton)
+
+        controlsExpanded = savedInstanceState?.getBoolean(STATE_CONTROLS_EXPANDED) ?: true
+        updateControlsPanel()
+        toggleControlsButton.setOnClickListener {
+            controlsExpanded = !controlsExpanded
+            updateControlsPanel()
+        }
 
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
@@ -90,6 +108,18 @@ class MainActivity : AppCompatActivity() {
         }
 
         loadWebUiIfAwake()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean(STATE_CONTROLS_EXPANDED, controlsExpanded)
+        super.onSaveInstanceState(outState)
+    }
+
+    private fun updateControlsPanel() {
+        controlsPanel.visibility = if (controlsExpanded) View.VISIBLE else View.GONE
+        toggleControlsButton.contentDescription = getString(
+            if (controlsExpanded) R.string.collapse_controls else R.string.expand_controls
+        )
     }
 
     override fun onResume() {
