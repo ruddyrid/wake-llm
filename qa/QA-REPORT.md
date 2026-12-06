@@ -112,7 +112,9 @@ the stated WireGuard-only use.
 
 The original public commit included a `.gz` bundle with `debug.keystore` and
 APK entries. Neither was extracted. With the owner's approval, `main` was
-rewritten to a source-only root commit and force-pushed, removing that commit
-from branch history. Treat the old signer as exposed. GitHub may retain
-unreachable objects or cached URLs; if the old blob remains accessible by its
-commit URL, request GitHub support to purge it.
+rewritten to a source-only root commit and force-pushed. The old commit is no
+longer on a branch, but GitHub's API still resolves its old commit SHA, so the
+unreachable archive may remain accessible directly. Treat the old signer as
+exposed and request GitHub Support to purge the old commit/blob and cached
+views. The current `main` tree and v1.0.0 release asset do not contain the old
+archive or key.
