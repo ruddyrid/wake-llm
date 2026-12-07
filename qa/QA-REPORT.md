@@ -4,7 +4,7 @@ Date: 2026-12-06
 
 Device under test: OptiPlex 5090, API 34 x86_64 Android emulator (KVM)
 
-Build: Gradle 8.7, JDK 17; `./gradlew assembleDebug`; version 1.0.2 (code 3)
+Build: Gradle 8.7, JDK 17; `./gradlew assembleDebug`; version 1.0.3 (code 4)
 
 APK: `app/build/outputs/apk/debug/app-debug.apk` (local build output, not a repo asset)
 
@@ -34,9 +34,9 @@ runtime and fixes this launch crash.
   The app now uses the bundled BC provider only when the platform BC provider
   lacks that algorithm. A live local SSH handshake then reached the host-key
   fingerprint confirmation screen.
-- Network callbacks could run the auto-wake check concurrently and bypass the
-  cooldown. Serialized the check with a coroutine mutex and made the first
-  wake eligible even when device uptime is under two minutes.
+- Auto-wake previously ran from the foreground service on launch/network
+  callbacks. Per the owner's manual-only requirement, v1.0.3 removes that
+  service, its start call, and the auto-wake setting.
 
 ## APK verification
 
@@ -46,14 +46,11 @@ runtime and fixes this launch crash.
 - `zipalign -c -p 4`: **PASS**.
 - `aapt dump badging`: package `com.tealsunltd.wakellm`, minSdk 26,
   targetSdk 34; **PASS**.
-- Required permissions present: INTERNET, ACCESS_NETWORK_STATE,
-  ACCESS_WIFI_STATE, WAKE_LOCK, FOREGROUND_SERVICE,
-  FOREGROUND_SERVICE_DATA_SYNC, POST_NOTIFICATIONS; **PASS**.
-- The v1.0.1 APK uses the same debug signer as v1.0.0. An in-place
-  `adb install -r` update from v1.0.0 succeeded and retained test Settings;
-  pre-v1.0.0 APKs signed with the older key still require uninstall first.
-- v1.0.2 retains the same signing configuration so it can update-install over
-  v1.0.1 without resetting the app's SSH key or settings.
+- Required permission present: INTERNET; **PASS**. Foreground-service,
+  notification and Wi-Fi/network-state permissions are no longer requested.
+- v1.0.3 uses the same debug signer as v1.0.0–v1.0.2. In-place updates
+  preserve test Settings and the app SSH key; pre-v1.0.0 APKs signed with the
+  older key still require uninstall first.
 
 ## Emulator flows
 
@@ -73,11 +70,12 @@ key and host fingerprint redacted where they appeared.
 | Open in browser | **PASS** — system Chrome opened the configured test URL. | [Browser](screenshots/07-browser.png) |
 | Settings edit/save/restart | **PASS** — test MAC/IP/URL and SSH values persisted after force-stop/relaunch. Invalid MAC was rejected with the specific validation toast. | [Settings](screenshots/02-settings-test.png), [invalid MAC](screenshots/04-invalid-mac.png) |
 | Power Off UI / SSH TOFU | **PASS** — confirm dialog, public-key Copy action, and first-host fingerprint prompt were reachable. The prompt was canceled. Real PC authentication/shutdown was not attempted. | [Confirm](screenshots/08-poweroff-confirm.png), [fingerprint prompt (redacted)](screenshots/09-host-key-dialog-redacted.png), [Copy (redacted)](screenshots/10-copy-key-redacted.png) |
-| Background service/network change | **PASS** — foreground service and persistent idle notification present; Wi-Fi disable/enable did not crash the app or service. | [Notification](screenshots/11-notification.png) |
+| Automatic wake disabled | **PASS** — no WakeService or foreground notification is started at launch; the app has no network callback that sends WoL. | Source and manifest check; network-change test on emulator. |
+| Manual Wake remains available | **PASS** — reachability check and WoL send remain behind the Wake PC button; emulator test used loopback. | [Waking](screenshots/05-wake-waking.png), [timeout](screenshots/06-wake-timeout.png) |
 | Rotate/background/restore | **PASS** — main screen survived rotation and background/restore without a crash or loss of app settings. | [Rotated](screenshots/12-rotated.png), [restored](screenshots/13-background-restore.png) |
 | Collapsible controls | **PASS** — hamburger hides/shows controls while the app name and PC status remain visible; collapsed state survives rotation. | Verified in API 34 emulator UI. |
-| v1.0.0 → v1.0.1 update | **PASS** — same signing certificate; update install succeeded without uninstalling. | Settings remained persisted. |
-| PC to Sleep action | **PASS** — separate button and explicit sleep-vs-shutdown confirmation; cancel path tested. The remote sleep command is sent over the same SSH/TOFU flow as Power Off. | API 34 emulator; no real PC sleep was triggered. |
+| v1.0.2 → v1.0.3 update | **PASS** — same signing certificate; update install succeeded without uninstalling. | Test Settings remained persisted. |
+| PC to Sleep action | **PASS** — separate button and explicit sleep-vs-shutdown confirmation; cancel path tested. It uses the same SSH/TOFU flow as Power Off and calls Windows Suspend. | API 34 emulator; no real PC sleep was triggered. |
 
 The emulator was run headlessly from this shell, but each flow exercised the
 real Android UI through emulator input events; screenshots were captured from
@@ -85,12 +83,14 @@ the emulator framebuffer.
 
 ## QA-1 through QA-13 regression check
 
-All 13 fixes documented in the earlier report remain present in source:
+Prior fixes remain present except for background-only behavior intentionally
+removed by the manual-only requirement:
 
 1. Stable debug signing key across Gradle rebuilds; generated key is excluded
    from the repository.
 2. Check PC reachability before sending a manual wake packet.
-3. Explain denied notification permission.
+3. Notification-denial guidance is no longer applicable; notification permission
+   and the background service were removed with automatic wake.
 4. Friendly WebView main-frame error page and retry behavior.
 5. MAC/IP/port/URL Settings validation with specific MAC/IP errors.
 6. Cancel the Activity coroutine scope on destroy.
@@ -99,15 +99,15 @@ All 13 fixes documented in the earlier report remain present in source:
 9. Start at “Checking…”.
 10. Reload WebView when its configured URL changes.
 11. Ignore repeated Wake taps while a wake job is active.
-12. Return the service notification to idle text when the PC is seen awake.
+12. The service notification fix is superseded by removing the automatic-wake
+    service and notification entirely, per the owner's manual-only requirement.
 13. Resume status polling only while the Activity is in the foreground.
 
-The app defaults are unchanged: MAC `AA:BB:CC:DD:EE:FF`, broadcast
-`192.168.1.255`, WoL port `9`, PC IP `192.168.1.100`, WebUI
-`http://192.168.1.100:8080`, SSH `user:22`. WoL sends both broadcast and
-PC-directed packets; Wi-Fi detection uses a `192.168.0.x` address and VPN
-detection uses `TRANSPORT_VPN`. Any active VPN is treated as home, matching
-the stated WireGuard-only use.
+Auto-wake on app launch/network change is intentionally disabled; only the
+Wake PC button sends a packet. Other defaults are unchanged: MAC
+`AA:BB:CC:DD:EE:FF`, broadcast `192.168.1.255`, WoL port `9`, PC IP
+`192.168.1.100`, WebUI `http://192.168.1.100:8080`, SSH `user:22`. Manual WoL
+sends both broadcast and PC-directed packets.
 
 ## Still requires the owner's phone/PC
 

@@ -1,13 +1,10 @@
 package com.tealsunltd.wakellm
 
-import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.webkit.WebResourceError
@@ -21,7 +18,6 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -85,21 +81,6 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<Button>(R.id.copyKeyButton).setOnClickListener { copyPublicKey() }
 
-        // Android 13+ needs runtime permission for the service's notification.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(
-                this,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) != PackageManager.PERMISSION_GRANTED
-        ) {
-            ActivityCompat.requestPermissions(
-                this,
-                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-                1
-            )
-        }
-        WakeService.start(this)
-
         // SSH key is generated on first launch; show the public half.
         scope.launch(Dispatchers.IO) {
             val pub = SshKeyManager.getPublicKeyOpenSsh(this@MainActivity)
@@ -136,23 +117,6 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         scope.cancel()
         super.onDestroy()
-    }
-
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<out String>,
-        grantResults: IntArray
-    ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 1 && grantResults.isNotEmpty() &&
-            grantResults[0] != PackageManager.PERMISSION_GRANTED
-        ) {
-            Toast.makeText(
-                this,
-                R.string.notif_permission_needed,
-                Toast.LENGTH_LONG
-            ).show()
-        }
     }
 
     private fun startStatusPolling() {

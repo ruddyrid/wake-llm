@@ -10,8 +10,7 @@ data class AppSettings(
     val pcIp: String = Defaults.PC_IP,
     val webUiUrl: String = Defaults.WEBUI_URL,
     val sshUser: String = Defaults.SSH_USER,
-    val sshPort: Int = Defaults.SSH_PORT,
-    val autoWakeEnabled: Boolean = true
+    val sshPort: Int = Defaults.SSH_PORT
 )
 
 object Defaults {
@@ -36,8 +35,7 @@ object Settings {
             pcIp = p.getString("pc_ip", Defaults.PC_IP) ?: Defaults.PC_IP,
             webUiUrl = p.getString("webui_url", Defaults.WEBUI_URL) ?: Defaults.WEBUI_URL,
             sshUser = p.getString("ssh_user", Defaults.SSH_USER) ?: Defaults.SSH_USER,
-            sshPort = p.getInt("ssh_port", Defaults.SSH_PORT),
-            autoWakeEnabled = p.getBoolean("auto_wake", true)
+            sshPort = p.getInt("ssh_port", Defaults.SSH_PORT)
         )
     }
 
@@ -50,7 +48,6 @@ object Settings {
             .putString("webui_url", s.webUiUrl)
             .putString("ssh_user", s.sshUser)
             .putInt("ssh_port", s.sshPort)
-            .putBoolean("auto_wake", s.autoWakeEnabled)
             .apply()
     }
 

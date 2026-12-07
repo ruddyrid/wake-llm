@@ -2,7 +2,6 @@ package com.tealsunltd.wakellm
 
 import android.os.Bundle
 import android.widget.Button
-import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -16,7 +15,6 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var webUiEdit: EditText
     private lateinit var sshUserEdit: EditText
     private lateinit var sshPortEdit: EditText
-    private lateinit var autoWakeCheck: CheckBox
 
     private var parseErrorRes: Int = R.string.settings_invalid
 
@@ -31,7 +29,6 @@ class SettingsActivity : AppCompatActivity() {
         webUiEdit = findViewById(R.id.webUiEdit)
         sshUserEdit = findViewById(R.id.sshUserEdit)
         sshPortEdit = findViewById(R.id.sshPortEdit)
-        autoWakeCheck = findViewById(R.id.autoWakeCheck)
 
         fillFields(Settings.load(this))
 
@@ -60,7 +57,6 @@ class SettingsActivity : AppCompatActivity() {
         webUiEdit.setText(s.webUiUrl)
         sshUserEdit.setText(s.sshUser)
         sshPortEdit.setText(s.sshPort.toString())
-        autoWakeCheck.isChecked = s.autoWakeEnabled
     }
 
     private fun parseFields(): AppSettings? {
@@ -102,8 +98,7 @@ class SettingsActivity : AppCompatActivity() {
             pcIp = pcIp,
             webUiUrl = webUi,
             sshUser = sshUser,
-            sshPort = sshPort,
-            autoWakeEnabled = autoWakeCheck.isChecked
+            sshPort = sshPort
         )
     }
 

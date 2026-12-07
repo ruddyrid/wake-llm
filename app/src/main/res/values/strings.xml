@@ -38,11 +38,6 @@
     <string name="wake_sent">Wake packet sent</string>
     <string name="wake_already_awake">PC is already awake</string>
     <string name="wake_failed">Could not send wake packet: %1$s</string>
-    <string name="notif_channel_name">Wake LLM background</string>
-    <string name="notif_channel_desc">Keeps the auto-wake service running</string>
-    <string name="notif_title">Wake LLM is watching</string>
-    <string name="notif_text_idle">Will wake the PC when you join home Wi-Fi or the VPN</string>
-    <string name="notif_text_woke">Wake packet sent to the PC</string>
     <string name="settings_title">Settings</string>
     <string name="set_mac">PC MAC address</string>
     <string name="set_broadcast">Wake broadcast address</string>
@@ -51,11 +46,8 @@
     <string name="set_webui_url">Open WebUI URL</string>
     <string name="set_ssh_user">SSH username</string>
     <string name="set_ssh_port">SSH port</string>
-    <string name="set_autowake">Auto-wake in background</string>
-    <string name="set_autowake_hint">When on, the app wakes the PC automatically when you join home Wi-Fi or the WireGuard VPN.</string>
     <string name="settings_saved">Settings saved</string>
     <string name="settings_invalid">Check the fields — something is not a valid value.</string>
     <string name="settings_invalid_mac">That MAC address doesn’t look right — it should be 6 pairs of hex digits, like AA:BB:CC:DD:EE:FF.</string>
     <string name="settings_invalid_ip">Check the IP addresses — they should look like 192.168.1.100.</string>
-    <string name="notif_permission_needed">Notifications are off, so the background auto-wake service cannot show its required status notice. It will still try to run, but Android may stop it.</string>
 </resources>
