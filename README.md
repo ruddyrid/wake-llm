@@ -13,7 +13,10 @@ machine) and puts its Open WebUI in one place, plus a Power Off button.
   (awake / asleep / unknown), a manual **Wake** button, and the Open WebUI
   in an in-app WebView. **Open in browser** is there as a second option.
   After a manual wake, the app polls the WebUI URL until it answers, then
-  loads it. The Settings, Wake, browser, Power Off, and SSH-key controls
+  loads it. External hyperlinks ask before opening in the default browser;
+  Back/Forward/Home controls appear when the WebView has navigated away from
+  the configured WebUI page. The Settings, Wake, browser, Power Off, Sleep,
+  and SSH-key controls
   collapse behind the hamburger button; the app name and PC status stay
   visible. The expanded/collapsed state is retained across rotation.
 - **Power off or sleep.** Choose full shutdown or put the PC to sleep over
@@ -26,7 +29,7 @@ machine) and puts its Open WebUI in one place, plus a Power Off button.
 
 1. Download `wake-llm-debug.apk` from the
    [latest GitHub Release](https://github.com/ruddyrid/wake-llm/releases/latest).
-2. If you are upgrading from **v1.0.0, v1.0.1, or v1.0.2**, install this APK
+2. If you are upgrading from **v1.0.0 through v1.0.3**, install this APK
    over it; releases since v1.0.0 use the same signing key and preserve the app's SSH
    key and settings. If you have a pre-v1.0.0 APK signed with the old key,
    uninstall that build first.

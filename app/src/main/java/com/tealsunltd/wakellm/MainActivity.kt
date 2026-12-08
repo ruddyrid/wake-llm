@@ -3,7 +3,9 @@ package com.tealsunltd.wakellm
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
@@ -36,6 +38,9 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var statusText: TextView
     private lateinit var webView: WebView
+    private lateinit var webNavigationBar: View
+    private lateinit var webBackButton: Button
+    private lateinit var webForwardButton: Button
     private lateinit var publicKeyText: TextView
     private lateinit var controlsPanel: View
     private lateinit var toggleControlsButton: ImageButton
@@ -55,6 +60,9 @@ class MainActivity : AppCompatActivity() {
 
         statusText = findViewById(R.id.statusText)
         webView = findViewById(R.id.webView)
+        webNavigationBar = findViewById(R.id.webNavigationBar)
+        webBackButton = findViewById(R.id.webBackButton)
+        webForwardButton = findViewById(R.id.webForwardButton)
         publicKeyText = findViewById(R.id.publicKeyText)
         controlsPanel = findViewById(R.id.controlsPanel)
         toggleControlsButton = findViewById(R.id.toggleControlsButton)
@@ -69,9 +77,18 @@ class MainActivity : AppCompatActivity() {
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
         webView.settings.cacheMode = WebSettings.LOAD_DEFAULT
+        webView.settings.setSupportMultipleWindows(false)
         webView.webViewClient = WakeWebViewClient()
+        updateWebNavigation()
         setStatus(PcState.CHECKING)
 
+        webBackButton.setOnClickListener {
+            if (webView.canGoBack()) webView.goBack()
+        }
+        webForwardButton.setOnClickListener {
+            if (webView.canGoForward()) webView.goForward()
+        }
+        findViewById<Button>(R.id.webHomeButton).setOnClickListener { loadWebUi() }
         findViewById<Button>(R.id.wakeButton).setOnClickListener { onWakeClicked() }
         findViewById<Button>(R.id.browserButton).setOnClickListener { onOpenBrowserClicked() }
         findViewById<Button>(R.id.powerOffButton).setOnClickListener { onPowerOffClicked() }
@@ -331,6 +348,7 @@ class MainActivity : AppCompatActivity() {
                         "text/html",
                         "UTF-8"
                     )
+                    updateWebNavigation()
                 }
             }
         }
@@ -342,8 +360,80 @@ class MainActivity : AppCompatActivity() {
         webView.loadUrl(url)
     }
 
+    private fun updateWebNavigation(currentUrl: String? = webView.url) {
+        val defaultUrl = Settings.load(this).webUiUrl
+        val onDefaultPage = currentUrl.isNullOrBlank() || isSamePage(currentUrl, defaultUrl)
+        webNavigationBar.visibility = if (onDefaultPage && !webView.canGoForward()) {
+            View.GONE
+        } else {
+            View.VISIBLE
+        }
+        webBackButton.isEnabled = webView.canGoBack()
+        webForwardButton.isEnabled = webView.canGoForward()
+    }
+
+    private fun isSamePage(firstUrl: String, secondUrl: String): Boolean {
+        val first = Uri.parse(firstUrl)
+        val second = Uri.parse(secondUrl)
+        return first.scheme.equals(second.scheme, ignoreCase = true) &&
+            first.host.equals(second.host, ignoreCase = true) &&
+            effectivePort(first) == effectivePort(second) &&
+            normalizedPath(first) == normalizedPath(second) &&
+            first.query == second.query
+    }
+
+    private fun effectivePort(uri: Uri): Int = when {
+        uri.port >= 0 -> uri.port
+        uri.scheme.equals("https", ignoreCase = true) -> 443
+        uri.scheme.equals("http", ignoreCase = true) -> 80
+        else -> -1
+    }
+
+    private fun normalizedPath(uri: Uri): String =
+        (uri.path ?: "/").trimEnd('/').ifEmpty { "/" }
+
+    private fun isSameOrigin(first: Uri, second: Uri): Boolean =
+        first.scheme.equals(second.scheme, ignoreCase = true) &&
+            first.host.equals(second.host, ignoreCase = true) &&
+            effectivePort(first) == effectivePort(second)
+
+    private fun handleWebNavigation(url: Uri, hasGesture: Boolean): Boolean {
+        if (!hasGesture || isSameOrigin(url, Uri.parse(Settings.load(this).webUiUrl))) {
+            return false
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle(R.string.external_link_title)
+            .setMessage(getString(R.string.external_link_message, url.toString()))
+            .setPositiveButton(R.string.btn_open_browser) { _, _ ->
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, url))
+                } catch (e: ActivityNotFoundException) {
+                    Toast.makeText(this, R.string.external_link_failed, Toast.LENGTH_LONG).show()
+                }
+            }
+            .setNegativeButton(R.string.btn_cancel, null)
+            .show()
+        return true
+    }
+
     /** Friendly offline page instead of the browser's stock error page. */
     private inner class WakeWebViewClient : WebViewClient() {
+        override fun shouldOverrideUrlLoading(
+            view: WebView,
+            request: WebResourceRequest
+        ): Boolean = handleWebNavigation(request.url, request.hasGesture())
+
+        override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+            super.onPageStarted(view, url, favicon)
+            updateWebNavigation(url)
+        }
+
+        override fun onPageFinished(view: WebView, url: String) {
+            super.onPageFinished(view, url)
+            updateWebNavigation(url)
+        }
+
         override fun onReceivedError(
             view: WebView,
             request: WebResourceRequest,
@@ -361,5 +451,6 @@ class MainActivity : AppCompatActivity() {
             "text/html",
             "UTF-8"
         )
+        updateWebNavigation()
     }
 }

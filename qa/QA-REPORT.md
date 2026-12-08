@@ -4,7 +4,7 @@ Date: 2026-12-06
 
 Device under test: OptiPlex 5090, API 34 x86_64 Android emulator (KVM)
 
-Build: Gradle 8.7, JDK 17; `./gradlew assembleDebug`; version 1.0.3 (code 4)
+Build: Gradle 8.7, JDK 17; `./gradlew assembleDebug`; version 1.0.4 (code 5)
 
 APK: `app/build/outputs/apk/debug/app-debug.apk` (local build output, not a repo asset)
 
@@ -48,7 +48,7 @@ runtime and fixes this launch crash.
   targetSdk 34; **PASS**.
 - Required permission present: INTERNET; **PASS**. Foreground-service,
   notification and Wi-Fi/network-state permissions are no longer requested.
-- v1.0.3 uses the same debug signer as v1.0.0–v1.0.2. In-place updates
+- v1.0.4 uses the same debug signer as v1.0.0–v1.0.3. In-place updates
   preserve test Settings and the app SSH key; pre-v1.0.0 APKs signed with the
   older key still require uninstall first.
 
@@ -74,7 +74,8 @@ key and host fingerprint redacted where they appeared.
 | Manual Wake remains available | **PASS** — reachability check and WoL send remain behind the Wake PC button; emulator test used loopback. | [Waking](screenshots/05-wake-waking.png), [timeout](screenshots/06-wake-timeout.png) |
 | Rotate/background/restore | **PASS** — main screen survived rotation and background/restore without a crash or loss of app settings. | [Rotated](screenshots/12-rotated.png), [restored](screenshots/13-background-restore.png) |
 | Collapsible controls | **PASS** — hamburger hides/shows controls while the app name and PC status remain visible; collapsed state survives rotation. | Verified in API 34 emulator UI. |
-| v1.0.2 → v1.0.3 update | **PASS** — same signing certificate; update install succeeded without uninstalling. | Test Settings remained persisted. |
+| Embedded WebView links | **PASS** — same-origin navigation stays in the WebView; external link taps prompt to open in the system browser or cancel. Back/Forward/Home appear away from the configured WebUI page. Both cancel and opening a local test URL in Chrome were verified; no external Internet URL was opened. | API 34 emulator with local test pages. |
+| v1.0.3 → v1.0.4 update | **PASS** — same signing certificate; update install succeeded without uninstalling. | Test Settings remained persisted. |
 | PC to Sleep action | **PASS** — separate button and explicit sleep-vs-shutdown confirmation; cancel path tested. It uses the same SSH/TOFU flow as Power Off and calls Windows Suspend. | API 34 emulator; no real PC sleep was triggered. |
 
 The emulator was run headlessly from this shell, but each flow exercised the

@@ -11,6 +11,14 @@
     <string name="collapse_controls">Hide PC controls</string>
     <string name="btn_wake">Wake PC</string>
     <string name="btn_open_browser">Open in browser</string>
+    <string name="btn_back">Back</string>
+    <string name="btn_forward">Forward</string>
+    <string name="btn_home">Home</string>
+    <string name="external_link_title">Open external link?</string>
+    <string name="external_link_message">Open this link in your default browser?
+
+%1$s</string>
+    <string name="external_link_failed">No browser could open this link.</string>
     <string name="btn_power_off">Power off PC</string>
     <string name="btn_sleep">PC to Sleep</string>
     <string name="btn_settings">Settings</string>
