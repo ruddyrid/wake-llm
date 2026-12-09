@@ -54,7 +54,7 @@ On the **gaming PC**, as Administrator:
 3. When prompted, paste the public key shown in the app (main screen,
    "SSH public key", Copy button). The script installs OpenSSH Server,
    starts it, opens the firewall (TCP 22), and adds the key to
-   `$env:USERPROFILE\.ssh\authorized_keys`. It is safe to re-run.
+   `C:\Users\<username>\.ssh\authorized_keys`. It is safe to re-run.
 4. In the app, tap **Power Off** once to test. The first time, the app
    shows the PC's SSH host-key fingerprint — accept it. (To compare, run
    `ssh-keygen -lf C:\ProgramData\ssh\ssh_host_ed25519_key.pub` on the PC.)
@@ -66,7 +66,7 @@ reinstalling Wake LLM, because the app generates a new SSH keypair on install.
 
 ## Settings (in the app)
 
-All prefilled with the defaults below and editable under Settings:
+All prefilled with example defaults below and editable under Settings:
 
 | Setting | Default |
 |---|---|

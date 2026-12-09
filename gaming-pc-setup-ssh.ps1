@@ -1,7 +1,7 @@
 # gaming-pc-setup-ssh.ps1
 #
 # One-time setup for the Wake LLM app's Power Off button.
-# Run as Administrator on the gaming PC (Windows 10, user user).
+# Run as Administrator on the gaming PC (Windows 10), signed in as the user the app will use.
 # Installs OpenSSH Server, starts it, opens the firewall, and installs the
 # Ed25519 public key the Wake LLM app shows (Copy button on its main screen)
 # into $env:USERPROFILE\.ssh\authorized_keys so the app can shut the PC down
@@ -101,11 +101,11 @@ try {
     if (-not (Test-Path $sshDir)) {
         New-Item -ItemType Directory -Path $sshDir -Force | Out-Null
     }
-    # Tighten the folder ACL: only user + SYSTEM + Administrators.
+    # Tighten the folder ACL: only the current user + SYSTEM + Administrators.
     $acl = Get-Acl $sshDir
     $acl.SetAccessRuleProtection($true, $false)
     @($acl.Access) | ForEach-Object { $acl.RemoveAccessRule($_) | Out-Null }
-    foreach ($who in @("NT AUTHORITY\SYSTEM", "BUILTIN\Administrators", "$env:COMPUTERNAME\user")) {
+    foreach ($who in @("NT AUTHORITY\SYSTEM", "BUILTIN\Administrators", "$env:COMPUTERNAME\$env:USERNAME")) {
         $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule(
             $who, "FullControl", "ContainerInherit,ObjectInherit", "None", "Allow")))
     }

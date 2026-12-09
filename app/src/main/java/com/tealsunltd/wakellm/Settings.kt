@@ -2,7 +2,7 @@ package com.tealsunltd.wakellm
 
 import android.content.Context
 
-/** All user-editable settings. Defaults match Rodolfo's actual setup. */
+/** All user-editable settings. Defaults are examples - enter your own PC's values. */
 data class AppSettings(
     val macAddress: String = Defaults.MAC,
     val broadcastIp: String = Defaults.BROADCAST,
