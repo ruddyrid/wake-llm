@@ -3,7 +3,7 @@
     <color name="teal_primary">#00796B</color>
     <color name="teal_primary_dark">#004D40</color>
     <color name="teal_accent">#26A69A</color>
-    <color name="ic_launcher_background">#00796B</color>
+    <color name="ic_launcher_background">#21B2B3</color>
     <color name="status_awake">#2E7D32</color>
     <color name="status_asleep">#C62828</color>
     <color name="status_unknown">#757575</color>
