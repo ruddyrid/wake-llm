@@ -64,6 +64,11 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Capture uncaught exceptions to logcat so a launch crash is visible
+        // instead of a silent autoclose.
+        Thread.setDefaultUncaughtExceptionHandler { _, t ->
+            Log.e(TAG, "Uncaught exception", t)
+        }
         setContentView(R.layout.activity_main)
 
         statusText = findViewById(R.id.statusText)
@@ -107,10 +112,18 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.copyKeyButton).setOnClickListener { copyPublicKey() }
 
         // SSH key is generated on first launch; show the public half.
+        // Never let keystore/crypto issues crash the app on launch — the key
+        // is only needed for Power Off/Sleep, not for Wake.
         scope.launch(Dispatchers.IO) {
-            val pub = SshKeyManager.getPublicKeyOpenSsh(this@MainActivity)
+            val pub = try {
+                SshKeyManager.getPublicKeyOpenSsh(this@MainActivity)
+            } catch (e: Exception) {
+                Log.e(TAG, "SSH key init failed (non-fatal)", e)
+                ""
+            }
             withContext(Dispatchers.Main) {
                 if (pub.isNotBlank()) publicKeyText.text = pub
+                else publicKeyText.text = getString(R.string.ssh_key_not_ready)
             }
         }
 
@@ -333,7 +346,7 @@ class MainActivity : AppCompatActivity() {
     /** Clipboard-only diagnostics: version, settings, last send log, last error, Android version. */
     private fun buildDiagnostics(settings: AppSettings): String {
         return listOf(
-            "Wake LLM v1.0.6 (versionCode 7)",
+            "Wake LLM v1.0.7 (versionCode 8)",
             "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
             "Package com.tealsunltd.wakellm",
             "",
