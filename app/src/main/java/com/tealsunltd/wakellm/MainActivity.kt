@@ -7,6 +7,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.webkit.WebResourceError
@@ -16,11 +17,13 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.ImageButton
+import android.util.Log
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import kotlin.collections.joinToString
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -49,9 +52,14 @@ class MainActivity : AppCompatActivity() {
     private var wakeJob: Job? = null
     private var loadedUrl: String? = null
     private var controlsExpanded = true
+    /** Last wake targets logged/shown (targets:ports, interface = Wi-Fi). */
+    private var lastWakeTargets: String = ""
+    /** Last wake error message, if any. */
+    private var lastWakeError: String? = null
 
     companion object {
         private const val STATE_CONTROLS_EXPANDED = "controls_expanded"
+        private const val TAG = "WakeLLM"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -173,10 +181,30 @@ class MainActivity : AppCompatActivity() {
         if (wakeJob?.isActive == true) return
         val settings = Settings.load(this)
         setStatus(PcState.WAKING)
+        runOnUiThread {
+            statusText.text = getString(R.string.wake_sending)
+        }
         // Pause the 10s status poller while waking so it can't flip the
         // status back to "Asleep" mid-wait; resume it when we are done.
         statusJob?.cancel()
+        lastWakeError = null
         wakeJob = scope.launch(Dispatchers.IO) {
+            // Human-readable mirror of the targets WakeOnLan.send will hit.
+            val ports = listOf(settings.wolPort, 7)
+            val targets = mutableListOf<String>()
+            targets.add("${settings.broadcastIp}:${settings.wolPort}")
+            targets.add("255.255.255.255:${settings.wolPort}")
+            targets.add("${settings.broadcastIp}:7")
+            targets.add("255.255.255.255:7")
+            if (settings.pcIp.isNotBlank()) {
+                targets.add("${settings.pcIp}:${settings.wolPort}")
+                targets.add("${settings.pcIp}:7")
+            }
+            lastWakeTargets = targets.joinToString(", ")
+            withContext(Dispatchers.Main) {
+                Log.d(TAG, "Wake targets: $lastWakeTargets, interface=Wi-Fi")
+            }
+
             try {
                 // Don't send a packet at a PC that is already up.
                 if (PcStatus.isAwake(settings.webUiUrl)) {
@@ -192,16 +220,18 @@ class MainActivity : AppCompatActivity() {
                     return@launch
                 }
                 WakeOnLan.send(
+                    this@MainActivity,
                     settings.broadcastIp,
                     settings.wolPort,
                     settings.macAddress,
                     settings.pcIp
                 )
             } catch (e: Exception) {
+                lastWakeError = e.message ?: e.javaClass.simpleName
                 withContext(Dispatchers.Main) {
                     Toast.makeText(
                         this@MainActivity,
-                        getString(R.string.wake_failed, e.message ?: ""),
+                        getString(R.string.wake_failed, lastWakeError),
                         Toast.LENGTH_LONG
                     ).show()
                     setStatus(PcState.UNKNOWN)
@@ -211,20 +241,67 @@ class MainActivity : AppCompatActivity() {
             withContext(Dispatchers.Main) {
                 Toast.makeText(this@MainActivity, R.string.wake_sent, Toast.LENGTH_SHORT).show()
             }
-            // Poll until the WebUI answers, then load it.
-            val deadline = System.currentTimeMillis() + 120_000
-            while (System.currentTimeMillis() < deadline) {
+            // Poll until the WebUI answers, up to 120s. Auto re-send once at 30s
+            // if there is still no answer. Show elapsed seconds + state.
+            val start = System.currentTimeMillis()
+            var resent = false
+            var pcUp = false
+            while (System.currentTimeMillis() - start < 120_000) {
+                val elapsed = ((System.currentTimeMillis() - start) / 1000).toInt()
+                if (!resent && elapsed >= 30) {
+                    resent = true
+                    withContext(Dispatchers.Main) {
+                        statusText.text = getString(R.string.wake_resending)
+                        Log.d(TAG, "Auto re-sending wake burst at 30s (no answer yet)")
+                    }
+                    try {
+                        WakeOnLan.send(
+                            this@MainActivity,
+                            settings.broadcastIp,
+                            settings.wolPort,
+                            settings.macAddress,
+                            settings.pcIp
+                        )
+                        withContext(Dispatchers.Main) {
+                            Toast.makeText(
+                                this@MainActivity,
+                                R.string.wake_re_sent,
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    } catch (e: Exception) {
+                        lastWakeError = e.message ?: e.javaClass.simpleName
+                        withContext(Dispatchers.Main) {
+                            Log.e(TAG, "Auto re-send failed", e)
+                            Toast.makeText(
+                                this@MainActivity,
+                                getString(R.string.wake_failed, lastWakeError),
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
+                }
                 if (PcStatus.isAwake(settings.webUiUrl)) {
+                    pcUp = true
                     withContext(Dispatchers.Main) {
                         setStatus(PcState.AWAKE)
+                        statusText.text = getString(R.string.wake_pc_up, elapsed)
                         loadWebUi()
                     }
-                    return@launch
+                    break
+                }
+                withContext(Dispatchers.Main) {
+                    statusText.text = getString(R.string.wake_waiting, elapsed)
                 }
                 delay(2000)
             }
-            withContext(Dispatchers.Main) {
-                setStatus(PcState.ASLEEP)
+            if (!pcUp) {
+                lastWakeError = lastWakeError ?: "PC did not answer within 120s"
+                withContext(Dispatchers.Main) {
+                    setStatus(PcState.ASLEEP)
+                    statusText.text = getString(R.string.wake_no_answer)
+                    showWakeTimeoutDialog(settings, lastWakeTargets)
+                }
             }
         }
         wakeJob?.invokeOnCompletion {
@@ -235,6 +312,43 @@ class MainActivity : AppCompatActivity() {
                 startStatusPolling()
             }
         }
+    }
+
+    /** Plain-English timeout screen: targets/ports/interface + checklist + Copy diagnostics. */
+    private fun showWakeTimeoutDialog(settings: AppSettings, targets: String) {
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        AlertDialog.Builder(this)
+            .setTitle(R.string.wake_dialog_title)
+            .setMessage(getString(R.string.wake_dialog_body, targets))
+            .setPositiveButton(R.string.wake_btn_ok) { _, _ -> }
+            .setNeutralButton(R.string.wake_btn_copy) { _, _ ->
+                clipboard.setPrimaryClip(
+                    ClipData.newPlainText("Wake LLM diagnostics", buildDiagnostics(settings))
+                )
+                Toast.makeText(this, R.string.diagnostics_copied, Toast.LENGTH_SHORT).show()
+            }
+            .show()
+    }
+
+    /** Clipboard-only diagnostics: version, settings, last send log, last error, Android version. */
+    private fun buildDiagnostics(settings: AppSettings): String {
+        return listOf(
+            "Wake LLM v1.0.6 (versionCode 7)",
+            "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
+            "Package com.tealsunltd.wakellm",
+            "",
+            "Settings:",
+            "  MAC: ${settings.macAddress}",
+            "  Broadcast: ${settings.broadcastIp}",
+            "  PC IP: ${settings.pcIp}",
+            "  WoL port: ${settings.wolPort}",
+            "",
+            "Last send log:",
+            "  Targets: $lastWakeTargets",
+            "  Interface: Wi-Fi",
+            "",
+            "Last error: ${lastWakeError ?: "(none)"}"
+        ).joinToString("\n")
     }
 
     private fun onOpenBrowserClicked() {

@@ -3,6 +3,7 @@
 
     <!-- Network access for PC status, WebUI and SSH -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
 
     <uses-feature android:name="android.hardware.wifi" android:required="false" />
 
