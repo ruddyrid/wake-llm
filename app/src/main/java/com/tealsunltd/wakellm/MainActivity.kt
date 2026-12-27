@@ -346,7 +346,7 @@ class MainActivity : AppCompatActivity() {
     /** Clipboard-only diagnostics: version, settings, last send log, last error, Android version. */
     private fun buildDiagnostics(settings: AppSettings): String {
         return listOf(
-            "Wake LLM v1.0.7 (versionCode 8)",
+            "Wake LLM v1.0.8 (versionCode 9)",
             "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
             "Package com.tealsunltd.wakellm",
             "",

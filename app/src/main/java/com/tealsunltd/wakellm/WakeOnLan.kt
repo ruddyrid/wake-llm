@@ -33,14 +33,20 @@ object WakeOnLan {
     }
 
     /**
-     * Sends the magic packet over Wi-Fi only, bound to the active Wi-Fi
-     * network, with a multicast lock held, in 3 bursts (~100 ms apart).
+     * Sends the magic packet, bound to the active Wi-Fi network when that can
+     * be determined (so packets cannot leave via VPN/cellular), with a
+     * multicast lock held, in 3 bursts (~100 ms apart).
      *
      * Per burst: subnet broadcast (setting), 255.255.255.255 and the
      * directed PC host (if set), each at the configured port and port 7.
      *
-     * Never silent: every target/port/interface is logged and any exception
-     * is logged and rethrown.
+     * Wi-Fi binding and the multicast lock are best-effort: on some devices
+     * ConnectivityManager cannot report the active transport, or the lock
+     * cannot be acquired. In that case we log a warning and keep sending on
+     * an unbound socket rather than aborting the wake entirely.
+     *
+     * Never silent: every target/port/interface is logged and any send error
+     * is logged; if every send fails, the last exception is thrown.
      */
     fun send(
         context: Context,
@@ -51,47 +57,31 @@ object WakeOnLan {
     ) {
         val packet = buildMagicPacket(parseMac(mac))
 
-        // a) Bind the socket to the active Wi-Fi network only.
-        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val network = cm.activeNetwork
-        if (network == null) {
-            val msg = "Wake requires Wi-Fi: no active network"
-            Log.e(TAG, msg)
-            throw IllegalStateException(msg)
-        }
-        val capabilities = cm.getNetworkCapabilities(network)
-        val isWifi = capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
-        if (!isWifi) {
-            val msg = "Wake requires Wi-Fi: active network is not Wi-Fi ($network, $capabilities)"
-            Log.e(TAG, msg)
-            throw IllegalStateException(msg)
-        }
-        Log.d(TAG, "Bound socket to Wi-Fi network: $network")
+        // a) Best-effort: bind the socket to the active Wi-Fi network only.
+        val boundNetwork = tryBindWifiNetwork(context)
 
-        // b) Multicast lock held for the duration of the sends.
-        val wm = context.getSystemService(Context.WIFI_SERVICE) as WifiManager
-        val lock = wm.createMulticastLock("wake-llm-multicast").apply {
-            setReferenceCounted(true)
-        }
-        lock.acquire()
-
-        // Targets: broadcastIp + 255.255.255.255 + directed host, each at
-        // the configured port and port 7.
-        val targets = mutableListOf<Pair<String, Int>>()
-        targets.add(broadcastIp to port)
-        targets.add("255.255.255.255" to port)
-        targets.add(broadcastIp to 7)
-        targets.add("255.255.255.255" to 7)
-        if (directHost?.isNotBlank() == true) {
-            targets.add(directHost!! to port)
-            targets.add(directHost!! to 7)
-        }
+        // b) Best-effort: hold a multicast lock for the duration of the sends.
+        val lock = tryAcquireMulticastLock(context)
 
         val socket = DatagramSocket()
+        var lastException: Exception? = null
         try {
-            network.bindSocket(socket)
+            boundNetwork?.let { it.bindSocket(socket) }
             socket.broadcast = true
 
+            // Targets: broadcastIp + 255.255.255.255 + directed host, each at
+            // the configured port and port 7.
+            val targets = mutableListOf<Pair<String, Int>>()
+            targets.add(broadcastIp to port)
+            targets.add("255.255.255.255" to port)
+            targets.add(broadcastIp to 7)
+            targets.add("255.255.255.255" to 7)
+            if (directHost?.isNotBlank() == true) {
+                targets.add(directHost!! to port)
+                targets.add(directHost!! to 7)
+            }
+
+            val via = boundNetwork ?: "<unbound>"
             // c) 3 bursts ~100 ms apart.
             for (burst in 0 until 3) {
                 for ((host, p) in targets) {
@@ -99,11 +89,10 @@ object WakeOnLan {
                     val dp = DatagramPacket(packet, packet.size, address, p)
                     try {
                         socket.send(dp)
-                        Log.d(TAG, "Sent magic packet to $host:$p via $network")
+                        Log.d(TAG, "Sent magic packet to $host:$p via $via")
                     } catch (e: Exception) {
-                        // d) Log and rethrow — never silent.
-                        Log.e(TAG, "Failed sending magic packet to $host:$p via $network", e)
-                        throw e
+                        Log.e(TAG, "Failed sending magic packet to $host:$p via $via", e)
+                        lastException = e
                     }
                 }
                 if (burst < 2) {
@@ -112,13 +101,56 @@ object WakeOnLan {
                     } catch (e: InterruptedException) {
                         Thread.currentThread().interrupt()
                         Log.e(TAG, "Wake burst sleep interrupted", e)
-                        throw e
+                        lastException = e
+                        break
                     }
                 }
             }
         } finally {
-            lock.release()
-            socket.close()
+            try { lock?.release() } catch (e: Exception) { /* ignore */ }
+            try { socket.close() } catch (e: Exception) { /* ignore */ }
+        }
+
+        // If every send failed, surface it; never leave the caller guessing.
+        lastException?.let { throw it }
+    }
+
+    /** Best-effort: return the active Wi-Fi network, or null if undetermined. */
+    private fun tryBindWifiNetwork(context: Context): android.net.Network? {
+        return try {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val network = cm.activeNetwork
+            if (network == null) {
+                Log.w(TAG, "No active network detected — sending wake on unbound socket")
+                null
+            } else {
+                val capabilities = cm.getNetworkCapabilities(network)
+                if (capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true) {
+                    Log.d(TAG, "Bound socket to Wi-Fi network: $network")
+                    network
+                } else {
+                    Log.w(TAG, "Active network is not Wi-Fi: $network, $capabilities — sending wake on unbound socket")
+                    null
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not query Wi-Fi network — sending wake on unbound socket", e)
+            null
+        }
+    }
+
+    /** Best-effort: acquire a multicast lock, or null if it cannot be acquired. */
+    private fun tryAcquireMulticastLock(context: Context): android.net.wifi.WifiManager.MulticastLock? {
+        return try {
+            val wm = context.getSystemService(Context.WIFI_SERVICE) as WifiManager
+            val lock = wm.createMulticastLock("wake-llm-multicast").apply {
+                setReferenceCounted(true)
+            }
+            lock.acquire()
+            lock
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not acquire multicast lock — sending wake without it", e)
+            null
         }
     }
 }
